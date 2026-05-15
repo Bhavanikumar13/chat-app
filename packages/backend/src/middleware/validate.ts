@@ -1,0 +1,25 @@
+import { Request, Response, NextFunction } from 'express';
+import { ZodSchema, ZodError } from 'zod';
+
+export function validate(schema: ZodSchema) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const result = schema.safeParse(req.body);
+    if (!result.success) {
+      const fields: Record<string, string[]> = {};
+      for (const issue of (result.error as ZodError).issues) {
+        const key = issue.path.join('.') || 'general';
+        fields[key] = [...(fields[key] || []), issue.message];
+      }
+      res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Validation failed',
+          fields,
+        },
+      });
+      return;
+    }
+    req.body = result.data;
+    next();
+  };
+}
